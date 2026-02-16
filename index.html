@@ -1,0 +1,1991 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Baker Family Budget Dashboard</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
+  <style>
+    :root {
+      --bg: #0f1117;
+      --surface: #1a1d27;
+      --surface2: #232736;
+      --border: #2e3348;
+      --text: #e4e6f0;
+      --text2: #8b8fa8;
+      --accent: #6c5ce7;
+      --accent2: #a29bfe;
+      --green: #00b894;
+      --red: #ff6b6b;
+      --orange: #fdcb6e;
+      --blue: #74b9ff;
+      --radius: 12px;
+    }
+
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+    }
+
+    /* Upload Screen */
+    #uploadScreen {
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 2rem;
+    }
+
+    #uploadScreen h1 {
+      font-size: 2rem;
+      margin-bottom: 0.3rem;
+      background: linear-gradient(135deg, var(--accent), var(--accent2));
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+    }
+
+    #uploadScreen .sub { color: var(--text2); margin-bottom: 2rem; }
+
+    .upload-box {
+      background: var(--surface);
+      border: 2px dashed var(--border);
+      border-radius: var(--radius);
+      padding: 2rem;
+      width: 320px;
+      text-align: center;
+      cursor: pointer;
+      transition: border-color 0.3s, background 0.3s;
+      position: relative;
+    }
+
+    .upload-box:hover, .upload-box.dragover {
+      border-color: var(--accent);
+      background: var(--surface2);
+    }
+
+    .upload-box.loaded { border-color: var(--green); border-style: solid; }
+    .upload-box .icon { font-size: 2.5rem; margin-bottom: 0.5rem; }
+    .upload-box h3 { margin-bottom: 0.3rem; }
+    .upload-box p { color: var(--text2); font-size: 0.85rem; }
+    .upload-box .status { margin-top: 0.5rem; font-size: 0.85rem; color: var(--green); }
+    .upload-box input { display: none; }
+
+    .btn-launch {
+      margin-top: 2rem;
+      padding: 0.8rem 2.5rem;
+      background: linear-gradient(135deg, var(--accent), var(--accent2));
+      color: #fff;
+      border: none;
+      border-radius: var(--radius);
+      font-size: 1.05rem;
+      font-weight: 600;
+      cursor: pointer;
+      opacity: 0.4;
+      pointer-events: none;
+      transition: opacity 0.3s, transform 0.15s;
+    }
+
+    .btn-launch.ready { opacity: 1; pointer-events: auto; }
+    .btn-launch.ready:hover { transform: translateY(-2px); }
+
+    /* Dashboard Layout */
+    #dashboard { display: none; }
+
+    .topbar {
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      padding: 0.8rem 1.5rem;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 0.75rem;
+      position: sticky;
+      top: 0;
+      z-index: 50;
+    }
+
+    .topbar h1 {
+      font-size: 1.2rem;
+      background: linear-gradient(135deg, var(--accent), var(--accent2));
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+    }
+
+    .topbar-controls { display: flex; gap: 0.6rem; align-items: center; flex-wrap: wrap; }
+
+    .topbar-controls label { font-size: 0.8rem; color: var(--text2); }
+
+    .topbar-controls input[type="date"], .topbar-controls select {
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 0.35rem 0.5rem;
+      border-radius: 6px;
+      font-size: 0.85rem;
+    }
+
+    .tabs {
+      display: flex;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      overflow-x: auto;
+      padding: 0 1rem;
+    }
+
+    .tab {
+      padding: 0.75rem 1.2rem;
+      cursor: pointer;
+      font-size: 0.9rem;
+      color: var(--text2);
+      border-bottom: 2px solid transparent;
+      white-space: nowrap;
+      transition: color 0.2s, border-color 0.2s;
+    }
+
+    .tab:hover { color: var(--text); }
+    .tab.active { color: var(--accent2); border-bottom-color: var(--accent); }
+
+    .tab-content { display: none; padding: 1.5rem; max-width: 1400px; margin: 0 auto; }
+    .tab-content.active { display: block; }
+
+    /* Cards */
+    .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 1rem; margin-bottom: 1.5rem; }
+
+    .card {
+      background: var(--surface);
+      border-radius: var(--radius);
+      padding: 1.2rem;
+      border: 1px solid var(--border);
+    }
+
+    .card .card-label { font-size: 0.8rem; color: var(--text2); text-transform: uppercase; letter-spacing: 0.5px; }
+    .card .card-value { font-size: 1.8rem; font-weight: 700; margin-top: 0.25rem; }
+    .card .card-sub { font-size: 0.8rem; color: var(--text2); margin-top: 0.2rem; }
+    .card[onclick] { cursor: pointer; transition: border-color 0.2s, transform 0.15s; }
+    .card[onclick]:hover { border-color: var(--accent); transform: translateY(-2px); }
+
+    .card-green .card-value { color: var(--green); }
+    .card-red .card-value { color: var(--red); }
+    .card-blue .card-value { color: var(--blue); }
+    .card-orange .card-value { color: var(--orange); }
+
+    /* Chart containers */
+    .chart-row { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; margin-bottom: 1.5rem; }
+    .chart-row.full { grid-template-columns: 1fr; }
+
+    @media (max-width: 900px) { .chart-row { grid-template-columns: 1fr; } }
+
+    .chart-box {
+      background: var(--surface);
+      border-radius: var(--radius);
+      border: 1px solid var(--border);
+      padding: 1.2rem;
+    }
+
+    .chart-box h3 { font-size: 0.95rem; margin-bottom: 0.75rem; color: var(--text2); }
+
+    .chart-wrap { position: relative; width: 100%; }
+    .chart-wrap.tall { height: 350px; }
+    .chart-wrap.short { height: 280px; }
+
+    /* Transactions Table */
+    .table-controls {
+      display: flex;
+      gap: 0.75rem;
+      margin-bottom: 1rem;
+      flex-wrap: wrap;
+      align-items: center;
+    }
+
+    .search-input {
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 0.5rem 0.8rem;
+      border-radius: 8px;
+      font-size: 0.9rem;
+      flex: 1;
+      min-width: 200px;
+    }
+
+    .search-input:focus { outline: none; border-color: var(--accent); }
+
+    .filter-select {
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 0.5rem 0.6rem;
+      border-radius: 8px;
+      font-size: 0.85rem;
+    }
+
+    .table-wrap { overflow-x: auto; }
+
+    table { width: 100%; border-collapse: collapse; font-size: 0.85rem; }
+
+    thead th {
+      background: var(--surface2);
+      padding: 0.6rem 0.8rem;
+      text-align: left;
+      color: var(--text2);
+      font-weight: 600;
+      position: sticky;
+      top: 0;
+      cursor: pointer;
+      white-space: nowrap;
+      user-select: none;
+    }
+
+    thead th:hover { color: var(--text); }
+    thead th .sort-arrow { margin-left: 4px; font-size: 0.7rem; }
+
+    tbody tr { border-bottom: 1px solid var(--border); transition: background 0.15s; }
+    tbody tr:hover { background: var(--surface2); }
+
+    tbody td { padding: 0.55rem 0.8rem; white-space: nowrap; }
+
+    .cat-badge {
+      display: inline-block;
+      padding: 0.15rem 0.5rem;
+      border-radius: 20px;
+      font-size: 0.75rem;
+      font-weight: 600;
+    }
+
+    .amount-debit { color: var(--red); }
+    .amount-credit { color: var(--green); }
+
+    .pagination {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.5rem;
+      margin-top: 1rem;
+    }
+
+    .pagination button {
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 0.4rem 0.8rem;
+      border-radius: 6px;
+      cursor: pointer;
+      font-size: 0.85rem;
+    }
+
+    .pagination button:disabled { opacity: 0.3; cursor: default; }
+    .pagination span { font-size: 0.85rem; color: var(--text2); }
+
+    /* Category breakdown list */
+    .cat-list { list-style: none; }
+
+    .cat-list li {
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+      padding: 0.6rem 0;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .cat-list .cat-dot {
+      width: 12px;
+      height: 12px;
+      border-radius: 50%;
+      flex-shrink: 0;
+    }
+
+    .cat-list .cat-name { flex: 1; font-size: 0.9rem; }
+    .cat-list li[onclick] { cursor: pointer; transition: background 0.15s; border-radius: 6px; padding-left: 0.5rem; padding-right: 0.5rem; }
+    .cat-list li[onclick]:hover { background: var(--surface2); }
+    .cat-list .cat-amount { font-weight: 600; font-size: 0.9rem; }
+    .cat-list .cat-pct { color: var(--text2); font-size: 0.8rem; width: 50px; text-align: right; }
+
+    .cat-bar-bg {
+      flex: 2;
+      height: 8px;
+      background: var(--surface2);
+      border-radius: 4px;
+      overflow: hidden;
+    }
+
+    .cat-bar-fill { height: 100%; border-radius: 4px; transition: width 0.5s; }
+
+    /* Source badge */
+    .src-badge {
+      display: inline-block;
+      padding: 0.1rem 0.4rem;
+      border-radius: 4px;
+      font-size: 0.7rem;
+      font-weight: 600;
+    }
+
+    .src-checking { background: #2d3436; color: #dfe6e9; }
+    .src-fcb-savings { background: #2d3436; color: #55efc4; }
+    .src-bonus-savings { background: #2d3436; color: #fdcb6e; }
+    .src-apple { background: #2d3436; color: #74b9ff; }
+    .src-wf-savings { background: #2d3436; color: #e17055; }
+
+    .person-badge {
+      display: inline-block;
+      padding: 0.1rem 0.4rem;
+      border-radius: 4px;
+      font-size: 0.7rem;
+      font-weight: 600;
+      background: #2d3436;
+    }
+
+    /* Comparison cards */
+    .person-section { margin-bottom: 2rem; }
+    .person-section h3 { margin-bottom: 1rem; font-size: 1.1rem; }
+
+    .no-data {
+      text-align: center;
+      padding: 3rem;
+      color: var(--text2);
+      font-size: 1rem;
+    }
+
+    /* Loading */
+    .loading { text-align: center; padding: 2rem; color: var(--text2); }
+
+    /* Re-categorize dropdown */
+    .cat-badge.clickable { cursor: pointer; position: relative; }
+    .cat-badge.clickable:hover { filter: brightness(1.3); }
+
+    .recat-modal-overlay {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(0,0,0,0.6);
+      z-index: 200;
+      justify-content: center;
+      align-items: center;
+    }
+    .recat-modal-overlay.active { display: flex; }
+
+    .recat-modal {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 1.5rem;
+      width: 90%;
+      max-width: 450px;
+    }
+    .recat-modal h3 { margin-bottom: 0.3rem; font-size: 1.05rem; }
+    .recat-modal .recat-merchant { color: var(--accent2); font-size: 0.9rem; margin-bottom: 0.75rem; word-break: break-all; }
+    .recat-modal .recat-count { color: var(--text2); font-size: 0.8rem; margin-bottom: 1rem; }
+    .recat-modal label { font-size: 0.8rem; color: var(--text2); display: block; margin-bottom: 0.3rem; }
+    .recat-modal select {
+      width: 100%;
+      padding: 0.5rem;
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      color: var(--text);
+      border-radius: 8px;
+      font-size: 0.95rem;
+      margin-bottom: 1rem;
+    }
+    .recat-modal .recat-btns { display: flex; gap: 0.5rem; }
+    .recat-modal .btn-apply {
+      padding: 0.5rem 1.2rem;
+      background: var(--accent);
+      color: #fff;
+      border: none;
+      border-radius: 8px;
+      cursor: pointer;
+      font-size: 0.9rem;
+    }
+    .recat-modal .btn-apply:hover { background: var(--accent2); }
+    .recat-modal .btn-cancel {
+      padding: 0.5rem 1.2rem;
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      color: var(--text);
+      border-radius: 8px;
+      cursor: pointer;
+      font-size: 0.9rem;
+    }
+
+    /* Chat Tab */
+    .chat-container { display: flex; flex-direction: column; height: calc(100vh - 160px); min-height: 400px; }
+
+    .chat-key-bar {
+      display: flex;
+      gap: 0.5rem;
+      align-items: center;
+      margin-bottom: 1rem;
+      flex-wrap: wrap;
+    }
+    .chat-key-bar input {
+      flex: 1;
+      min-width: 200px;
+      padding: 0.45rem 0.7rem;
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      color: var(--text);
+      border-radius: 8px;
+      font-size: 0.85rem;
+      font-family: monospace;
+    }
+    .chat-key-bar input:focus { outline: none; border-color: var(--accent); }
+    .chat-key-bar .key-status { font-size: 0.8rem; }
+    .chat-key-bar .key-saved { color: var(--green); }
+    .chat-key-bar .key-missing { color: var(--red); }
+
+    .chat-messages {
+      flex: 1;
+      overflow-y: auto;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 1rem;
+      margin-bottom: 1rem;
+    }
+
+    .chat-msg {
+      margin-bottom: 1rem;
+      display: flex;
+      gap: 0.6rem;
+    }
+    .chat-msg .msg-avatar {
+      width: 32px;
+      height: 32px;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 0.85rem;
+      font-weight: 700;
+      flex-shrink: 0;
+    }
+    .chat-msg.user .msg-avatar { background: var(--accent); color: #fff; }
+    .chat-msg.assistant .msg-avatar { background: var(--green); color: #fff; }
+    .chat-msg .msg-body {
+      background: var(--surface2);
+      border-radius: 10px;
+      padding: 0.6rem 0.9rem;
+      font-size: 0.9rem;
+      line-height: 1.6;
+      max-width: 85%;
+      white-space: pre-wrap;
+      word-wrap: break-word;
+    }
+    .chat-msg.assistant .msg-body { background: #1e2a35; }
+
+    .chat-input-bar {
+      display: flex;
+      gap: 0.5rem;
+    }
+    .chat-input-bar textarea {
+      flex: 1;
+      padding: 0.6rem 0.8rem;
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      color: var(--text);
+      border-radius: 8px;
+      font-size: 0.9rem;
+      font-family: inherit;
+      resize: none;
+      min-height: 44px;
+      max-height: 120px;
+    }
+    .chat-input-bar textarea:focus { outline: none; border-color: var(--accent); }
+    .chat-input-bar button {
+      padding: 0.6rem 1.2rem;
+      background: linear-gradient(135deg, var(--accent), var(--accent2));
+      color: #fff;
+      border: none;
+      border-radius: 8px;
+      cursor: pointer;
+      font-size: 0.9rem;
+      font-weight: 600;
+      white-space: nowrap;
+    }
+    .chat-input-bar button:disabled { opacity: 0.4; cursor: default; }
+
+    .typing-indicator { color: var(--text2); font-style: italic; font-size: 0.85rem; padding: 0.5rem 0; }
+  </style>
+</head>
+<body>
+
+<!-- Upload Screen -->
+<div id="uploadScreen">
+  <h1>Baker Family Budget Dashboard</h1>
+  <p class="sub">Drop all your transaction CSV files to see your full financial picture</p>
+  <div class="upload-box" id="dropZone" onclick="document.getElementById('fileInput').click()" style="width:520px;max-width:95vw;">
+    <div class="icon">📂</div>
+    <h3>Drop CSV files here</h3>
+    <p>Checking, Savings, Apple Card, Wells Fargo — any combination</p>
+    <p style="margin-top:0.5rem;font-size:0.75rem;color:var(--text2);">Auto-detects file type from headers</p>
+    <input type="file" id="fileInput" accept=".csv" multiple onchange="handleFiles(event.target.files)">
+  </div>
+  <div id="fileList" style="margin-top:1rem;width:520px;max-width:95vw;"></div>
+  <p id="uploadProgress" style="color: var(--text2); font-size: 0.85rem; margin-top: 1rem;">No files loaded yet</p>
+  <button class="btn-launch" id="btnLaunch" onclick="launchDashboard()">Launch Dashboard</button>
+  <p style="color: var(--text2); font-size: 0.8rem; margin-top: 1rem;">Your data stays in your browser — nothing is uploaded anywhere.</p>
+</div>
+
+<!-- Dashboard -->
+<div id="dashboard">
+  <div class="topbar">
+    <h1>Baker Family Budget</h1>
+    <div class="topbar-controls">
+      <label>From</label>
+      <input type="date" id="dateFrom">
+      <label>To</label>
+      <input type="date" id="dateTo">
+      <select id="sourceFilter">
+        <option value="all">All Accounts</option>
+        <option value="checking">Checking</option>
+        <option value="fcb-savings">FCB Savings</option>
+        <option value="bonus-savings">Bonus Savings</option>
+        <option value="apple">Apple Card</option>
+        <option value="wf-savings">WF Savings</option>
+      </select>
+      <label style="margin-left:0.5rem"><input type="checkbox" id="hideTransfers" checked style="margin-right:0.3rem">Hide Transfers</label>
+      <select id="personFilter">
+        <option value="all">All People</option>
+      </select>
+    </div>
+  </div>
+  <div class="tabs">
+    <div class="tab active" data-tab="overview">Overview</div>
+    <div class="tab" data-tab="categories">Categories</div>
+    <div class="tab" data-tab="trends">Trends</div>
+    <div class="tab" data-tab="people">By Person</div>
+    <div class="tab" data-tab="transactions">Transactions</div>
+    <div class="tab" data-tab="chat">Ask Claude</div>
+  </div>
+
+  <!-- Overview Tab -->
+  <div class="tab-content active" id="tabOverview">
+    <div class="cards" id="overviewCards"></div>
+    <div class="chart-row">
+      <div class="chart-box">
+        <h3>Monthly Spending</h3>
+        <div class="chart-wrap tall"><canvas id="chartMonthly"></canvas></div>
+      </div>
+      <div class="chart-box">
+        <h3>Spending by Category</h3>
+        <div class="chart-wrap tall"><canvas id="chartCatDonut"></canvas></div>
+      </div>
+    </div>
+    <div class="chart-row full">
+      <div class="chart-box">
+        <h3>Top 10 Merchants by Spend</h3>
+        <div class="chart-wrap tall"><canvas id="chartTopMerchants"></canvas></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Categories Tab -->
+  <div class="tab-content" id="tabCategories">
+    <div class="chart-row">
+      <div class="chart-box">
+        <h3>Category Breakdown</h3>
+        <div class="chart-wrap tall"><canvas id="chartCatBar"></canvas></div>
+      </div>
+      <div class="chart-box">
+        <h3>Detailed Breakdown</h3>
+        <ul class="cat-list" id="catList"></ul>
+      </div>
+    </div>
+    <div class="chart-row full">
+      <div class="chart-box">
+        <h3>Monthly Spending by Category</h3>
+        <div class="chart-wrap tall"><canvas id="chartCatTrend"></canvas></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Trends Tab -->
+  <div class="tab-content" id="tabTrends">
+    <div class="cards" id="trendCards"></div>
+    <div class="chart-row full">
+      <div class="chart-box">
+        <h3>Income vs Expenses (Monthly)</h3>
+        <div class="chart-wrap tall"><canvas id="chartIncomeVsExpense"></canvas></div>
+      </div>
+    </div>
+    <div class="chart-row full">
+      <div class="chart-box">
+        <h3>Spending Trend (30-Day Rolling Average)</h3>
+        <div class="chart-wrap tall"><canvas id="chartRolling"></canvas></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- By Person Tab -->
+  <div class="tab-content" id="tabPeople">
+    <div class="cards" id="personCards"></div>
+    <div class="chart-row">
+      <div class="chart-box">
+        <h3>Spending by Person</h3>
+        <div class="chart-wrap tall"><canvas id="chartPersonCompare"></canvas></div>
+      </div>
+      <div class="chart-box">
+        <h3>Category Breakdown by Person</h3>
+        <div class="chart-wrap tall"><canvas id="chartPersonCat"></canvas></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Transactions Tab -->
+  <div class="tab-content" id="tabTransactions">
+    <div class="table-controls">
+      <input type="text" class="search-input" id="txSearch" placeholder="Search transactions...">
+      <select class="filter-select" id="txCatFilter"><option value="all">All Categories</option></select>
+      <select class="filter-select" id="txTypeFilter">
+        <option value="all">All Types</option>
+        <option value="debit">Debits Only</option>
+        <option value="credit">Credits Only</option>
+      </select>
+      <span id="txCount" style="color: var(--text2); font-size: 0.85rem;"></span>
+    </div>
+    <div class="cards" id="txStats" style="margin-bottom:1rem"></div>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th data-sort="date">Date <span class="sort-arrow">▼</span></th>
+            <th data-sort="desc">Description</th>
+            <th data-sort="category">Category</th>
+            <th data-sort="amount">Amount <span class="sort-arrow"></span></th>
+            <th data-sort="source">Source</th>
+            <th data-sort="person">Person</th>
+          </tr>
+        </thead>
+        <tbody id="txBody"></tbody>
+      </table>
+    </div>
+    <div class="pagination" id="pagination"></div>
+  </div>
+
+  <!-- Chat Tab -->
+  <div class="tab-content" id="tabChat">
+    <div class="chat-container">
+      <div class="chat-key-bar">
+        <input type="password" id="apiKeyInput" placeholder="Paste your Anthropic API key (sk-ant-...)" autocomplete="off">
+        <button class="btn-apply" onclick="saveApiKey()" style="padding:0.45rem 1rem;background:var(--accent);color:#fff;border:none;border-radius:8px;cursor:pointer;font-size:0.85rem;">Save Key</button>
+        <span id="keyStatus" class="key-status key-missing">No key saved</span>
+      </div>
+      <div class="chat-messages" id="chatMessages">
+        <div class="chat-msg assistant">
+          <div class="msg-avatar">C</div>
+          <div class="msg-body">Hi! I can answer questions about your budget data. Try things like:
+
+- "How much did I spend on dining last month?"
+- "What are my top 5 spending categories this year?"
+- "Compare Amy vs Isaac spending on groceries"
+- "What's my average monthly grocery bill?"
+
+Your API key is stored only in your browser.</div>
+        </div>
+      </div>
+      <div class="chat-input-bar">
+        <textarea id="chatInput" placeholder="Ask about your budget..." rows="1" onkeydown="if(event.key==='Enter'&&!event.shiftKey){event.preventDefault();sendChat();}"></textarea>
+        <button id="chatSendBtn" onclick="sendChat()">Send</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Re-categorize Modal -->
+<div class="recat-modal-overlay" id="recatOverlay">
+  <div class="recat-modal">
+    <h3>Change Category</h3>
+    <div class="recat-merchant" id="recatMerchant"></div>
+    <div class="recat-detail" id="recatDetail" style="color:var(--text2);font-size:0.8rem;margin-bottom:0.5rem;"></div>
+    <div class="recat-count" id="recatCount"></div>
+    <label>Choose an existing category:</label>
+    <select id="recatSelect" onchange="document.getElementById('recatNewInput').value=''"></select>
+    <div style="display:flex;align-items:center;gap:0.5rem;margin:0.75rem 0 0.3rem;color:var(--text2);font-size:0.8rem;">
+      <div style="flex:1;height:1px;background:var(--border)"></div>
+      <span>or create a new one</span>
+      <div style="flex:1;height:1px;background:var(--border)"></div>
+    </div>
+    <input type="text" id="recatNewInput" placeholder="Type new category name..."
+      oninput="if(this.value.trim()) document.getElementById('recatSelect').value='__new__'"
+      style="width:100%;padding:0.5rem;background:var(--surface2);border:1px solid var(--border);color:var(--text);border-radius:8px;font-size:0.95rem;margin-bottom:1rem;">
+    <div class="recat-btns">
+      <button class="btn-apply" onclick="applyRecat('single')">This One Only</button>
+      <button class="btn-apply" onclick="applyRecat('all')" style="background:var(--green)">All from This Vendor</button>
+      <button class="btn-cancel" onclick="closeRecat()">Cancel</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// ─── CSV Parser (handles quoted fields) ───
+function parseCSV(text) {
+  const rows = [];
+  let i = 0;
+  const len = text.length;
+  while (i < len) {
+    const row = [];
+    while (i < len) {
+      let val = '';
+      if (text[i] === '"') {
+        i++;
+        while (i < len) {
+          if (text[i] === '"') {
+            if (i + 1 < len && text[i + 1] === '"') { val += '"'; i += 2; }
+            else { i++; break; }
+          } else { val += text[i]; i++; }
+        }
+        if (i < len && text[i] === ',') i++;
+        else if (i < len && (text[i] === '\n' || text[i] === '\r')) { if (text[i] === '\r' && text[i+1] === '\n') i += 2; else i++; row.push(val); break; }
+      } else {
+        const nextComma = text.indexOf(',', i);
+        const nextNL = text.indexOf('\n', i);
+        const nextCR = text.indexOf('\r', i);
+        let nextLine = nextNL === -1 ? len : nextNL;
+        if (nextCR !== -1 && nextCR < nextLine) nextLine = nextCR;
+        if (nextComma !== -1 && nextComma < nextLine) {
+          val = text.substring(i, nextComma);
+          i = nextComma + 1;
+        } else {
+          val = text.substring(i, nextLine);
+          i = nextLine;
+          if (text[i] === '\r') i++;
+          if (text[i] === '\n') i++;
+          row.push(val.trim());
+          break;
+        }
+      }
+      row.push(val.trim());
+    }
+    if (i >= len && row.length === 0) break;
+    if (row.length > 0 && !(row.length === 1 && row[0] === '')) rows.push(row);
+  }
+  return rows;
+}
+
+// ─── Categorization Rules ───
+const CATEGORY_RULES = [
+  // Housing / Mortgage
+  { pattern: /PENNYMAC|WF HOME MORTGAGE|MORTGAGE|QUICKEN LOANS|DITECH/i, category: 'Housing' },
+  // Utilities
+  { pattern: /\bATT\b.*PAYMENT|AT&T|VERIZON|CHARTER COMM|SPECTRUM|DUKE.?ENERGY|PENDER COUNTY|ONWASA|TOWN OF|CITY OF.*UTIL|WATER.*(?:DEPT|UTIL)|ELECTRIC|POWER CO|ENERGY|OOMA|T-MOBILE|SPRINT|ADT |VIVINT|REPUBLIC SERVICES|WASTE|TRASH/i, category: 'Utilities' },
+  // Groceries
+  { pattern: /HARRIS TEETER|FOOD LION|PUBLIX|WAL-?MART|WM SUPERCENTER|LOWE'?S FOODS|ALDI|LIDL|KROGER|PIGGLY|COSTCO(?! WHOLESALE MEMBER)|SAM'?S CLUB|TRADER JOE|WHOLE FOODS|DOLLAR TREE(?!.*CRAFT)|DOLLARTREE|DOLLAR GENERAL|FAMILY DOLLAR|BJ'?S WHOLESALE|SAVE A LOT|IGA\b/i, category: 'Groceries' },
+  // Gas / Fuel
+  { pattern: /\bBP[#\s]|CIRCLE K|SPEEDWAY|MARATHON|SHELL\b|EXXON|SHEETZ|QT\s|QUIKTRIP|WAWA\b|MURPHY|RACETRAC|PILOT\b|LOVE'?S\b|SCOTCHMAN|KANGAROO|PHOENIX TRAVEL|FUEL|GASOLINE|GAS STATION|SLOOP PT|SUNOCO/i, category: 'Gas' },
+  // Dining / Restaurants
+  { pattern: /CHICK-?FIL-?A|MCDONALD|WENDY|BURGER KING|TACO BELL|SUBWAY|PIZZA|DOMINO|PAPA JOHN|CHIPOTLE|PANERA|OLIVE GARDEN|APPLEBEE|IHOP|WAFFLE|DENNY|CRACKER BARREL|ZAXBY|SONIC\b|ARBY|BOJANGLE|COOKOUT|GOLDEN CORRAL|RED LOBSTER|OUTBACK|LONGHORN|TEXAS ROADHOUSE|POPEYE|STARBUCKS|DUNKIN|HIGHWAY 55|HWY 55|TST\*|GRUBHUB|DOORDASH|UBER EATS|UBER\s*TRIP|UBER\s*EATS|INSTACART|BAKED PIZZA|BRICK OVEN|CAPE FEAR SEAFOOD|CAMINO REAL|MEXICAN RE|RAINBOW KING|LA COCINA|ROADHOUSE|NANTUCKET GRILL|PF CHANG|BUFFALO WILD|HIBACHI|SUSHI|GRILL|BISTRO|CAFE|DINER|EATERY|SEAFOOD|BBQ|WING|RESTAURANT|CHILI'?S|FIREHOUSE SUB|FIVE GUYS|JERSEY MIKE|JIMMY JOHN|TROPICAL SMOOTHIE|SMOOTHIE KING|JAMBA|CALI PIZZA|JACK IN THE BOX|CHECKER|RALLY|KFC|CHURCH'?S CHICKEN|POLLO|BISCUITVILLE|CAPTAIN D|HARDEE|ASIAN|CHINESE|THAI\b|JAPANESE|WOK\b|DRAGON|BAMBOO|MANDARIN|PANDA EXPRESS|SAKURA|FUJI|TERIYAKI/i, category: 'Dining' },
+  // Subscriptions & Digital Services
+  { pattern: /OPENAI|CHATGPT|NETFLIX|HULU|SLING\.COM|YOUTUBE|DISNEY\+|SPOTIFY|APPLE\.COM|ITUNES|AMAZON PRIME|PRIME VIDEO|HBO|PARAMOUNT|PEACOCK|GRAMMARLY|ADOBE|MICROSOFT|GOOGLE.*(?:STORAGE|ONE|SUBS)|AUDIBLE|KINDLE UNLIMITED|MASTERCLASS|DROPBOX|ICLOUD|ALEXA SKILL|AMZN\.COM\/BILL|PRIME\*|CURIOSITY STREAM/i, category: 'Subscriptions' },
+  // Medical / Health
+  { pattern: /NOVANT|HOSPITAL|MEDICAL|PHARMACY|CVS|WALGREEN|RITE AID|DOCTOR|DENTAL|DENTIST|ORTHODONT|OPTOM|EYE ?MART|VISION|HEALTH|LABCORP|QUEST DIAG|URGENT CARE|ECEP|PEDIATRIC|DERMAT|CLINIC|PATIENT|COPAY/i, category: 'Medical' },
+  // Insurance
+  { pattern: /D&G SVC PLAN|GEICO|PROGRESSIVE|STATE FARM|ALLSTATE|INSURANCE|USAA|LIBERTY MUTUAL|NATIONWIDE/i, category: 'Insurance' },
+  // Auto / Transportation
+  { pattern: /CALIBER CARWASH|CAR\s*WASH|ADVANCE AUTO|AUTOZONE|O'?REILLY|JIFFY LUBE|TIRE|FIRESTONE|GOODYEAR|MEINEKE|MAACO|NATL MOTOR CLUB|MOTOR CLUB|NC\s*DMV|DMV|PARKING|TOLL|NCDOT|CAR PARTS|AUTO PARTS|EMISSIONS/i, category: 'Auto' },
+  // Giving / Donations / Church
+  { pattern: /CBN|OPBLS|COMPASSION|OUR RESCUE|DONATION|TITHE|CHURCH|RIVER OF LIFE|EVERY NATION|SECOND CITY|2ND CITY|FELLOWSHIP OF CHRIST|GIRL SCOUT|BOY SCOUT|SALVATION ARMY|RED CROSS|CHARITY|GIVING|OFFERING|MINISTRY|PAYPAL INST XFER DONATION|SAMARITAN|WORLD VISION|HOP READING/i, category: 'Giving' },
+  // Education / Kids
+  { pattern: /SCHOLASTIC|TUITION|SCHOOL|SMARTCAREOS|COLLEGE|UNIVERSITY|STUDENT|BOOK FAIR|LEARNING|TEACHER|NC LEARNS|EDUCATION/i, category: 'Education' },
+  // Personal Care / Beauty
+  { pattern: /PASSION NAIL|NAIL SALON|SALON|BARBER|HAIR|BEAUTY|COSMETIC|SEPHORA|ULTA|BATH\s*&\s*BODY|LUSH\b|THRIVECAUSMETICS|THRIVECAUSEMETICS|LAURA GELLER|IL MAKIAGE|KENDRA SCOTT|YOUNG LIVING|MARY KAY|AVON\b/i, category: 'Personal Care' },
+  // Fitness / Wellness
+  { pattern: /GYM|FITNESS|PLANET FIT|COASTAL FITNESS|YOGA|CROSSFIT|WORKOUT|PELOTON/i, category: 'Fitness' },
+  // Entertainment
+  { pattern: /AMC\b|REGAL|CINEMA|MOVIE|FANDANGO|STUBHUB|TICKET|CONCERT|AQUARIUM|ZOO|MUSEUM|BOWLING|ARCADE|DAVE.?BUSTER|AMUSEMENT|THEME PARK|CARNIVAL|FUN PARK|ESCAPE ROOM|TRAMPOLINE|TOPGOLF|MINI GOLF|PUTT/i, category: 'Entertainment' },
+  // Shopping / Retail (broader)
+  { pattern: /AMAZON|AMZN|TARGET|BEST BUY|HOME DEPOT|LOWE'?S\s*#|LOWES\s*#|BELK\b(?!.*PAYMENT)|BURLINGTON|MARSHALLS|TJ\s*MAXX|ROSS\b|HOBBY LOBBY|MICHAEL'?S|JOANN|CRAFT|BED\s*BATH|IKEA|PIER\s*1|WORLD MARKET|COSTCO WHOLESALE|BONFIRE|CHARLOTTE RUSSE|OLD NAVY|GAP\b|KOHLS|KOHL'?S|MACY|NORDSTROM|ACADEMY|DICK'?S SPORT|NIKE|ADIDAS|SHOE|FOOTLOCKER|ALTAR'?D STATE|HOT TOPIC|SPENCER|BOOKSAMILLION|BARNES.?NOBLE|GAMING|PLAYSTATION|XBOX|NINTENDO|STEAM|ETSY/i, category: 'Shopping' },
+  // Credit Card Payments
+  { pattern: /CAPITAL ONE.*(?:PMT|PAYMENT)|CHASE.*(?:CREDIT|EPAY)|BARCLAYCARD.*(?:CREDIT|US)|CITI\s*CARD|BK OF AMER|BANK OF AMERICA|BELK PAYMENT|FIRST CITIZENS PAYMENT|CREDIT\s*(?:CARD|CRD).*(?:PAY|PMT)|SYNCHRONY|DISCOVER.*PAYMENT/i, category: 'Credit Card Payment' },
+  // Transfers
+  { pattern: /FCB FUNDS TRANSFER|FUNDS TRANSFER|TRANSFER\s+(?:FROM|TO)|XFER\s+(?:FROM|TO)|ZELLE|VENMO|CASH\s*APP|APPLE GS SAVINGS|APPLECARD GSBANK/i, category: 'Transfers' },
+  // Home Improvement
+  { pattern: /HOME DEPOT|LOWE'?S(?!\s*FOOD)|LOWES(?!\s*FOOD)|MENARDS|ACE HARDWARE|TRUE VALUE|HARBOR FREIGHT|SHERWIN|BENJAMIN MOORE|PAINT/i, category: 'Home' },
+  // Pets
+  { pattern: /PETCO|PETSMART|PET SUPPLIES|VET|VETERINAR|ANIMAL HOSPITAL|CHEWY/i, category: 'Pets' },
+  // Travel / Lodging
+  { pattern: /HOTEL|MOTEL|MARRIOTT|HILTON|HAMPTON INN|HOLIDAY INN|AIRBNB|VRBO|EXPEDIA|BOOKING\.COM|SOUTHWEST|DELTA AIR|AMERICAN AIR|UNITED AIR|FRONTIER|SPIRIT AIR|JETBLUE|RENTAL CAR|HERTZ|AVIS|ENTERPRISE|NATIONAL CAR/i, category: 'Travel' },
+  // Business
+  { pattern: /Relay Financial/i, category: 'Business' },
+  // Income (for bank account)
+  { pattern: /^(?:Mobile Check Deposit|Direct Deposit|PAYROLL|ACH DEPOSIT|TREASURE REALTY|NC LEARNS PAYROLL|TAX REFUND|VACASA)/i, category: 'Income', forceType: 'credit' },
+  { pattern: /^Interest$/i, category: 'Income', forceType: 'credit' },
+  { pattern: /^Check$/i, category: 'Other' },
+];
+
+function categorize(desc) {
+  const d = desc.toUpperCase();
+  for (const rule of CATEGORY_RULES) {
+    if (rule.pattern.test(desc)) return rule.category;
+  }
+  return 'Other';
+}
+
+function normalizeMerchant(desc) {
+  // Try to extract a cleaner merchant name
+  let d = desc;
+  // Remove common prefixes
+  d = d.replace(/^(?:PURCHASE \d{2}\/\d{2}\s+|POS SIG \d{2}\/\d{2}\s+VISA #\d+\s+|POS SIGNATURE-\s+VISA #\d+\s+|\d{2}\/\d{2}\s+)/i, '');
+  // Remove trailing location info after the first occurrence of 2+ letter state abbrev
+  d = d.replace(/\s+\d{3}-\d{3}-\d{4}.*$/, '');
+  // Truncate at reasonable length
+  d = d.substring(0, 40).trim();
+  // Remove trailing reference numbers
+  d = d.replace(/\s*#?\*[A-Z0-9]+$/i, '');
+  d = d.replace(/\s+\d{6,}$/, '');
+  return d || desc.substring(0, 30);
+}
+
+// ─── Category Colors ───
+const CAT_COLORS = {
+  'Housing': '#e17055', 'Utilities': '#fdcb6e', 'Groceries': '#00b894',
+  'Gas': '#e84393', 'Dining': '#ff7675', 'Subscriptions': '#a29bfe',
+  'Medical': '#74b9ff', 'Insurance': '#636e72', 'Auto': '#fab1a0',
+  'Giving': '#55efc4', 'Education': '#81ecec', 'Personal Care': '#fd79a8',
+  'Fitness': '#6c5ce7', 'Entertainment': '#ffeaa7', 'Shopping': '#dfe6e9',
+  'Credit Card Payment': '#b2bec3', 'Transfers': '#2d3436', 'Home': '#d63031',
+  'Pets': '#e17055', 'Travel': '#0984e3', 'Income': '#00cec9',
+  'Rewards': '#ffeaa7', 'Business': '#0984e3', 'Other': '#636e72'
+};
+
+function catColor(cat) { return CAT_COLORS[cat] || '#636e72'; }
+
+// ─── Vendor Category Overrides (persisted in localStorage) ───
+let vendorOverrides = JSON.parse(localStorage.getItem('budget_vendor_overrides') || '{}');
+
+function saveOverrides() {
+  localStorage.setItem('budget_vendor_overrides', JSON.stringify(vendorOverrides));
+}
+
+function getEffectiveCategory(merchant, autoCategory) {
+  // Check if there's a manual override for this merchant
+  const key = merchant.toLowerCase().trim();
+  if (vendorOverrides[key]) return vendorOverrides[key];
+  return autoCategory;
+}
+
+// ─── Re-categorization Modal ───
+let recatMerchantKey = '';
+let recatTxIndex = -1; // index into allTransactions for "this one only"
+
+function openRecat(merchant, txIdx) {
+  recatMerchantKey = merchant;
+  recatTxIndex = typeof txIdx === 'number' ? txIdx : -1;
+
+  document.getElementById('recatMerchant').textContent = merchant;
+
+  // Show the specific transaction detail if we have an index
+  const detailEl = document.getElementById('recatDetail');
+  if (recatTxIndex >= 0 && allTransactions[recatTxIndex]) {
+    const tx = allTransactions[recatTxIndex];
+    const d = tx.date ? tx.date.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : tx.dateStr;
+    detailEl.textContent = `${d}  —  ${fmtMoney(tx.amount)}  —  "${tx.description.substring(0, 50)}"`;
+  } else {
+    detailEl.textContent = '';
+  }
+
+  // Count matching transactions
+  const count = allTransactions.filter(t => t.merchant === merchant).length;
+  document.getElementById('recatCount').textContent = `${count} transaction${count !== 1 ? 's' : ''} from this vendor.`;
+
+  // Populate category dropdown — include any custom categories already in use
+  const builtInCats = Object.keys(CAT_COLORS);
+  const usedCats = [...new Set(allTransactions.map(t => t.category))];
+  const allCats = [...new Set([...builtInCats, ...usedCats])].sort();
+  const sel = document.getElementById('recatSelect');
+  const currentCat = (recatTxIndex >= 0 ? allTransactions[recatTxIndex]?.category : allTransactions.find(t => t.merchant === merchant)?.category) || 'Other';
+  sel.innerHTML = allCats.map(c => `<option value="${c}" ${c === currentCat ? 'selected' : ''}>${c}</option>`).join('')
+    + '<option value="__new__" style="color:#8b8fa8">-- New category (type below) --</option>';
+
+  document.getElementById('recatNewInput').value = '';
+  document.getElementById('recatOverlay').classList.add('active');
+}
+
+function closeRecat() {
+  document.getElementById('recatOverlay').classList.remove('active');
+}
+
+function resolveNewCat() {
+  const selVal = document.getElementById('recatSelect').value;
+  const newInput = document.getElementById('recatNewInput').value.trim();
+
+  if (newInput) {
+    const cat = newInput;
+    if (!CAT_COLORS[cat]) {
+      const palette = ['#e17055','#fdcb6e','#00b894','#e84393','#74b9ff','#a29bfe','#ff7675','#55efc4','#81ecec','#fd79a8','#6c5ce7','#ffeaa7','#fab1a0','#0984e3','#d63031','#00cec9'];
+      CAT_COLORS[cat] = palette[Object.keys(CAT_COLORS).length % palette.length];
+    }
+    return cat;
+  } else if (selVal === '__new__') {
+    alert('Please type a name for the new category.');
+    return null;
+  }
+  return selVal;
+}
+
+function applyRecat(mode) {
+  const newCat = resolveNewCat();
+  if (!newCat) return;
+
+  if (mode === 'single' && recatTxIndex >= 0) {
+    // Only change this one transaction
+    allTransactions[recatTxIndex].category = newCat;
+  } else {
+    // Apply to all from this vendor + save override
+    const key = recatMerchantKey.toLowerCase().trim();
+    vendorOverrides[key] = newCat;
+    saveOverrides();
+    allTransactions.forEach(t => {
+      if (t.merchant.toLowerCase().trim() === key) {
+        t.category = newCat;
+      }
+    });
+  }
+
+  closeRecat();
+  renderAll();
+}
+
+// ─── Data Storage ───
+let allTransactions = [];
+let uploadedFiles = []; // { name, type, text, rows }
+
+function detectFileType(headerRow) {
+  const h = headerRow.join(',').toLowerCase();
+  if (h.startsWith('account number,post date,check,')) return 'fcb';
+  if (h.includes('clearing date') && h.includes('merchant')) return 'apple';
+  if (h.includes('activity type') && h.includes('transaction type')) return 'wellsfargo';
+  return 'unknown';
+}
+
+function detectFcbAccount(rows) {
+  for (let i = 1; i < rows.length; i++) {
+    const acct = (rows[i][0] || '').replace(/[^0-9]/g, '');
+    if (acct.endsWith('3300')) return { source: 'checking', label: 'Checking (3300)' };
+    if (acct.endsWith('7786')) return { source: 'fcb-savings', label: 'FCB Savings (7786)' };
+    if (acct.endsWith('8775')) return { source: 'bonus-savings', label: 'Bonus Savings (8775)' };
+  }
+  return { source: 'checking', label: 'Checking (unknown)' };
+}
+
+function handleFiles(fileList) {
+  for (const file of fileList) {
+    if (!file.name.toLowerCase().endsWith('.csv')) continue;
+    const reader = new FileReader();
+    reader.onload = (e) => {
+      const text = e.target.result;
+      const rows = parseCSV(text);
+      if (rows.length < 2) return;
+      let type = detectFileType(rows[0]);
+      let label = type;
+      if (type === 'fcb') {
+        const acct = detectFcbAccount(rows);
+        label = acct.label;
+        type = 'fcb:' + acct.source;
+      } else if (type === 'apple') {
+        label = 'Apple Card';
+      } else if (type === 'wellsfargo') {
+        label = 'Wells Fargo Savings';
+      } else {
+        label = 'Unknown format';
+      }
+      uploadedFiles.push({ name: file.name, type, label, text, rowCount: rows.length - 1 });
+      renderFileList();
+    };
+    reader.readAsText(file);
+  }
+}
+
+function renderFileList() {
+  const el = document.getElementById('fileList');
+  el.innerHTML = uploadedFiles.map((f, i) => `
+    <div style="display:flex;align-items:center;gap:0.75rem;padding:0.5rem 0.75rem;background:var(--surface);border:1px solid ${f.type === 'unknown' ? 'var(--red)' : 'var(--green)'};border-radius:8px;margin-bottom:0.4rem;font-size:0.85rem;">
+      <span style="color:${f.type === 'unknown' ? 'var(--red)' : 'var(--green)'};font-size:1.1rem;">${f.type === 'unknown' ? '⚠' : '✓'}</span>
+      <span style="flex:1;color:var(--text)">${f.name}</span>
+      <span style="color:var(--accent2);font-size:0.8rem;">${f.label}</span>
+      <span style="color:var(--text2);font-size:0.8rem;">${f.rowCount} rows</span>
+      <span onclick="uploadedFiles.splice(${i},1);renderFileList();" style="cursor:pointer;color:var(--red);font-size:0.9rem;" title="Remove">✕</span>
+    </div>
+  `).join('');
+  const count = uploadedFiles.filter(f => f.type !== 'unknown').length;
+  document.getElementById('uploadProgress').textContent = count === 0 ? 'No files loaded yet' : `${count} file${count !== 1 ? 's' : ''} loaded — ready to go!`;
+  if (count >= 1) document.getElementById('btnLaunch').classList.add('ready');
+  else document.getElementById('btnLaunch').classList.remove('ready');
+}
+
+// Setup drag and drop for drop zone
+const dropZone = document.getElementById('dropZone');
+dropZone.addEventListener('dragover', e => { e.preventDefault(); dropZone.classList.add('dragover'); });
+dropZone.addEventListener('dragleave', () => dropZone.classList.remove('dragover'));
+dropZone.addEventListener('drop', e => {
+  e.preventDefault();
+  dropZone.classList.remove('dragover');
+  if (e.dataTransfer.files.length) handleFiles(e.dataTransfer.files);
+});
+
+function parseDate(str) {
+  if (!str) return null;
+  str = str.trim();
+  // Handle M/D/YYYY or MM/DD/YYYY
+  const parts = str.split('/');
+  if (parts.length === 3) {
+    let [m, d, y] = parts.map(Number);
+    if (y < 100) y += 2000;
+    return new Date(y, m - 1, d);
+  }
+  return new Date(str);
+}
+
+function parseFcbFile(text, source) {
+  const rows = parseCSV(text);
+  const isCheckingAcct = source === 'checking';
+  for (let i = 1; i < rows.length; i++) {
+    const r = rows[i];
+    if (r.length < 6) continue;
+    const desc = r[3] || '';
+    const debit = parseFloat((r[4] || '').replace(/[^0-9.\-]/g, '')) || 0;
+    const credit = parseFloat((r[5] || '').replace(/[^0-9.\-]/g, '')) || 0;
+    const isCredit = credit > 0 && debit === 0;
+
+    let cat = categorize(desc);
+    // For savings accounts, override categorization for known patterns
+    if (!isCheckingAcct) {
+      if (/FCB FUNDS TRANSFER/i.test(desc)) cat = 'Transfers';
+      else if (/APPLECARD GSBANK PAYMENT/i.test(desc)) cat = 'Transfers';
+      else if (/APPLE GS SAVINGS TRANSFER/i.test(desc)) cat = 'Transfers';
+      else if (/Relay Financial/i.test(desc)) cat = 'Business';
+      else if (/^Interest$/i.test(desc)) cat = 'Income';
+      else if (/Mobile Check Deposit/i.test(desc)) cat = 'Income';
+      else cat = categorize(desc);
+    } else {
+      // Checking account
+      if (isCredit && cat !== 'Income' && cat !== 'Transfers') cat = 'Income';
+      if (!isCredit && cat === 'Income') cat = 'Other';
+    }
+
+    const merch = normalizeMerchant(desc);
+    allTransactions.push({
+      date: parseDate(r[1]),
+      dateStr: r[1],
+      description: desc,
+      merchant: merch,
+      category: getEffectiveCategory(merch, cat),
+      amount: isCredit ? credit : debit,
+      type: isCredit ? 'credit' : 'debit',
+      source: source,
+      person: ''
+    });
+  }
+}
+
+function parseAppleFile(text) {
+  const rows = parseCSV(text);
+  for (let i = 1; i < rows.length; i++) {
+    const r = rows[i];
+    if (r.length < 7) continue;
+    const desc = r[2] || '';
+    const merchantRaw = r[3] || '';
+    const existingCat = (r[4] || '').trim();
+    const txType = (r[5] || '').trim().toLowerCase();
+    const amount = parseFloat((r[6] || '').replace(/[^0-9.\-]/g, '')) || 0;
+    const person = (r[7] || '').trim();
+
+    const absAmount = Math.abs(amount);
+    let isCredit = txType === 'payment' || txType === 'credit';
+    let cat;
+
+    if (existingCat && existingCat !== 'Other' && existingCat !== 'Payment' && existingCat !== 'Credit' && existingCat !== 'Debit') {
+      const appleMap = {
+        'Grocery': 'Groceries', 'Restaurants': 'Dining', 'Gas': 'Gas',
+        'Entertainment': 'Entertainment', 'Medical': 'Medical', 'Utilities': 'Utilities',
+        'Shopping': 'Shopping', 'Insurance': 'Insurance', 'Hotels': 'Travel',
+        'Car-rentals': 'Travel', 'Tolls': 'Auto', 'Govt-services-parking': 'Auto'
+      };
+      cat = appleMap[existingCat] || categorize(desc || merchantRaw);
+    } else if (txType === 'payment') {
+      cat = 'Credit Card Payment';
+      isCredit = true;
+    } else {
+      cat = categorize(desc || merchantRaw);
+    }
+
+    const merch2 = merchantRaw || normalizeMerchant(desc);
+    allTransactions.push({
+      date: parseDate(r[0]),
+      dateStr: r[0],
+      description: desc || merchantRaw,
+      merchant: merch2,
+      category: getEffectiveCategory(merch2, cat),
+      amount: absAmount,
+      type: isCredit ? 'credit' : 'debit',
+      source: 'apple',
+      person: person
+    });
+  }
+}
+
+function parseWellsFargoFile(text) {
+  const rows = parseCSV(text);
+  for (let i = 1; i < rows.length; i++) {
+    const r = rows[i];
+    if (r.length < 7) continue;
+    const dateStr = r[0] || '';
+    const activityType = (r[2] || '').trim();
+    const txType = (r[3] || '').trim().toLowerCase();
+    const desc = r[4] || '';
+    const amount = parseFloat((r[6] || '').replace(/[^0-9.\-]/g, '')) || 0;
+    const absAmount = Math.abs(amount);
+    const isCredit = txType === 'credit';
+
+    let cat;
+    if (activityType === 'ACH' || /transfer/i.test(desc)) {
+      cat = 'Transfers';
+    } else if (activityType === 'Interest') {
+      cat = 'Income';
+    } else if (activityType === 'Rewards' || /Daily Cash/i.test(desc)) {
+      cat = 'Rewards';
+    } else {
+      cat = categorize(desc);
+    }
+
+    const merch = normalizeMerchant(desc);
+    allTransactions.push({
+      date: parseDate(dateStr),
+      dateStr: dateStr,
+      description: desc,
+      merchant: merch,
+      category: getEffectiveCategory(merch, cat),
+      amount: absAmount,
+      type: isCredit ? 'credit' : 'debit',
+      source: 'wf-savings',
+      person: ''
+    });
+  }
+}
+
+function launchDashboard() {
+  allTransactions = [];
+
+  // Parse each uploaded file based on its detected type
+  for (const f of uploadedFiles) {
+    if (f.type.startsWith('fcb:')) {
+      const source = f.type.split(':')[1]; // checking, fcb-savings, bonus-savings
+      parseFcbFile(f.text, source);
+    } else if (f.type === 'apple') {
+      parseAppleFile(f.text);
+    } else if (f.type === 'wellsfargo') {
+      parseWellsFargoFile(f.text);
+    }
+  }
+
+  // Sort by date descending and stamp original index
+  allTransactions.sort((a, b) => (b.date || 0) - (a.date || 0));
+  allTransactions.forEach((t, i) => t._idx = i);
+
+  // Setup date range
+  const dates = allTransactions.filter(t => t.date).map(t => t.date);
+  const minDate = new Date(Math.min(...dates));
+  const maxDate = new Date(Math.max(...dates));
+  document.getElementById('dateFrom').value = '2025-01-01';
+  document.getElementById('dateTo').value = fmt(new Date());
+
+  // Setup person filter
+  const people = [...new Set(allTransactions.filter(t => t.person).map(t => t.person))].sort();
+  const personSel = document.getElementById('personFilter');
+  people.forEach(p => {
+    const o = document.createElement('option');
+    o.value = p;
+    o.textContent = p;
+    personSel.appendChild(o);
+  });
+
+  // Setup category filter for transactions
+  const cats = [...new Set(allTransactions.map(t => t.category))].sort();
+  const catSel = document.getElementById('txCatFilter');
+  cats.forEach(c => {
+    const o = document.createElement('option');
+    o.value = c;
+    o.textContent = c;
+    catSel.appendChild(o);
+  });
+
+  document.getElementById('uploadScreen').style.display = 'none';
+  document.getElementById('dashboard').style.display = 'block';
+
+  renderAll();
+
+  // Event listeners
+  document.getElementById('dateFrom').addEventListener('change', renderAll);
+  document.getElementById('dateTo').addEventListener('change', renderAll);
+  document.getElementById('sourceFilter').addEventListener('change', renderAll);
+  document.getElementById('personFilter').addEventListener('change', renderAll);
+  document.getElementById('hideTransfers').addEventListener('change', renderAll);
+  document.getElementById('txSearch').addEventListener('input', renderTransactions);
+  document.getElementById('txCatFilter').addEventListener('change', renderTransactions);
+  document.getElementById('txTypeFilter').addEventListener('change', renderTransactions);
+}
+
+function fmt(d) {
+  if (!d) return '';
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const dd = String(d.getDate()).padStart(2, '0');
+  return `${y}-${m}-${dd}`;
+}
+
+function fmtMoney(n) {
+  return '$' + n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+}
+
+function fmtMonthKey(d) {
+  return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0');
+}
+
+function fmtMonthLabel(key) {
+  const [y, m] = key.split('-');
+  const months = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+  return months[parseInt(m) - 1] + ' ' + y;
+}
+
+function getFiltered(includeTransfers) {
+  const from = document.getElementById('dateFrom').value ? new Date(document.getElementById('dateFrom').value + 'T00:00:00') : null;
+  const to = document.getElementById('dateTo').value ? new Date(document.getElementById('dateTo').value + 'T23:59:59') : null;
+  const src = document.getElementById('sourceFilter').value;
+  const person = document.getElementById('personFilter').value;
+  const hideTransfers = typeof includeTransfers === 'undefined' ? document.getElementById('hideTransfers').checked : !includeTransfers;
+
+  return allTransactions.filter(t => {
+    if (!t.date) return false;
+    if (from && t.date < from) return false;
+    if (to && t.date > to) return false;
+    if (src !== 'all' && t.source !== src) return false;
+    if (person !== 'all' && t.person !== person) return false;
+    if (hideTransfers && (t.category === 'Transfers' || t.category === 'Credit Card Payment')) return false;
+    return true;
+  });
+}
+
+// ─── Charts Registry ───
+const charts = {};
+function makeChart(id, config) {
+  if (charts[id]) charts[id].destroy();
+  const ctx = document.getElementById(id);
+  if (!ctx) return;
+  charts[id] = new Chart(ctx, config);
+}
+
+// ─── Tab Switching ───
+document.querySelectorAll('.tab').forEach(tab => {
+  tab.addEventListener('click', () => {
+    document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+    document.querySelectorAll('.tab-content').forEach(t => t.classList.remove('active'));
+    tab.classList.add('active');
+    document.getElementById('tab' + tab.dataset.tab.charAt(0).toUpperCase() + tab.dataset.tab.slice(1)).classList.add('active');
+  });
+});
+
+// ─── Drill to Category ───
+function drillToCategory(cat) {
+  // Set the category filter
+  const sel = document.getElementById('txCatFilter');
+  // Make sure the category exists in the dropdown; add it if not
+  if (![...sel.options].some(o => o.value === cat)) {
+    const o = document.createElement('option');
+    o.value = cat;
+    o.textContent = cat;
+    sel.appendChild(o);
+  }
+  sel.value = cat;
+  // Switch to transactions tab
+  document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+  document.querySelectorAll('.tab-content').forEach(t => t.classList.remove('active'));
+  document.querySelector('.tab[data-tab="transactions"]').classList.add('active');
+  document.getElementById('tabTransactions').classList.add('active');
+  txPage = 0;
+  renderTransactions();
+  window.scrollTo(0, 0);
+}
+
+function switchToTxTab() {
+  document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+  document.querySelectorAll('.tab-content').forEach(t => t.classList.remove('active'));
+  document.querySelector('.tab[data-tab="transactions"]').classList.add('active');
+  document.getElementById('tabTransactions').classList.add('active');
+  txPage = 0;
+  window.scrollTo(0, 0);
+}
+
+function drillToType(type) {
+  document.getElementById('txCatFilter').value = 'all';
+  document.getElementById('txTypeFilter').value = type;
+  document.getElementById('txSearch').value = '';
+  switchToTxTab();
+  renderTransactions();
+}
+
+function drillToMonth(monthKey) {
+  // Set date filters to that month
+  const [y, m] = monthKey.split('-').map(Number);
+  const first = new Date(y, m - 1, 1);
+  const last = new Date(y, m, 0); // last day of month
+  document.getElementById('dateFrom').value = fmt(first);
+  document.getElementById('dateTo').value = fmt(last);
+  document.getElementById('txCatFilter').value = 'all';
+  document.getElementById('txTypeFilter').value = 'all';
+  document.getElementById('txSearch').value = '';
+  switchToTxTab();
+  renderAll();
+}
+
+function drillToMerchant(merchant) {
+  document.getElementById('txCatFilter').value = 'all';
+  document.getElementById('txTypeFilter').value = 'all';
+  document.getElementById('txSearch').value = merchant;
+  switchToTxTab();
+  renderTransactions();
+}
+
+// ─── Render All ───
+function renderAll() {
+  renderOverview();
+  renderCategories();
+  renderTrends();
+  renderPeople();
+  renderTransactions();
+}
+
+// ─── Overview Tab ───
+function renderOverview() {
+  const data = getFiltered();
+  const debits = data.filter(t => t.type === 'debit');
+  const credits = data.filter(t => t.type === 'credit');
+  const totalSpent = debits.reduce((s, t) => s + t.amount, 0);
+  const totalIncome = credits.reduce((s, t) => s + t.amount, 0);
+
+  // Monthly groups for average
+  const months = {};
+  debits.forEach(t => {
+    const k = fmtMonthKey(t.date);
+    months[k] = (months[k] || 0) + t.amount;
+  });
+  const monthKeys = Object.keys(months);
+  const avgMonthly = monthKeys.length > 0 ? totalSpent / monthKeys.length : 0;
+
+  const topCat = {};
+  debits.forEach(t => { topCat[t.category] = (topCat[t.category] || 0) + t.amount; });
+  const topCatName = Object.entries(topCat).sort((a, b) => b[1] - a[1])[0];
+
+  document.getElementById('overviewCards').innerHTML = `
+    <div class="card card-red" onclick="drillToType('debit')"><div class="card-label">Total Spent</div><div class="card-value">${fmtMoney(totalSpent)}</div><div class="card-sub">${debits.length} transactions</div></div>
+    <div class="card card-green" onclick="drillToType('credit')"><div class="card-label">Total Income</div><div class="card-value">${fmtMoney(totalIncome)}</div><div class="card-sub">${credits.length} deposits</div></div>
+    <div class="card card-orange" onclick="drillToType('debit')"><div class="card-label">Avg Monthly Spend</div><div class="card-value">${fmtMoney(avgMonthly)}</div><div class="card-sub">${monthKeys.length} months</div></div>
+    <div class="card card-blue" ${topCatName ? `onclick="drillToCategory('${topCatName[0].replace(/'/g,"\\'")}')" style="cursor:pointer"` : ''}><div class="card-label">Top Category</div><div class="card-value" style="font-size:1.3rem">${topCatName ? topCatName[0] : 'N/A'}</div><div class="card-sub">${topCatName ? fmtMoney(topCatName[1]) : ''}</div></div>
+  `;
+
+  // Monthly spending bar chart
+  const incomeMonths = {};
+  credits.forEach(t => { const k = fmtMonthKey(t.date); incomeMonths[k] = (incomeMonths[k] || 0) + t.amount; });
+  const allMonthKeys = [...new Set([...Object.keys(months), ...Object.keys(incomeMonths)])].sort();
+
+  makeChart('chartMonthly', {
+    type: 'bar',
+    data: {
+      labels: allMonthKeys.map(fmtMonthLabel),
+      datasets: [
+        { label: 'Spending', data: allMonthKeys.map(k => months[k] || 0), backgroundColor: '#ff6b6b88', borderColor: '#ff6b6b', borderWidth: 1 },
+        { label: 'Income', data: allMonthKeys.map(k => incomeMonths[k] || 0), backgroundColor: '#00b89488', borderColor: '#00b894', borderWidth: 1 }
+      ]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      onClick: (evt, elements) => {
+        if (elements.length > 0) drillToMonth(allMonthKeys[elements[0].index]);
+      },
+      plugins: { legend: { labels: { color: '#8b8fa8' } } },
+      scales: { x: { ticks: { color: '#8b8fa8', maxRotation: 45 } }, y: { ticks: { color: '#8b8fa8', callback: v => '$' + (v/1000).toFixed(0) + 'k' }, grid: { color: '#2e334822' } } }
+    }
+  });
+
+  // Category donut
+  const catEntries = Object.entries(topCat)
+    .filter(([c]) => c !== 'Credit Card Payment' && c !== 'Transfers' && c !== 'Income')
+    .sort((a, b) => b[1] - a[1]);
+
+  makeChart('chartCatDonut', {
+    type: 'doughnut',
+    data: {
+      labels: catEntries.map(e => e[0]),
+      datasets: [{ data: catEntries.map(e => e[1]), backgroundColor: catEntries.map(e => catColor(e[0])), borderWidth: 0 }]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      onClick: (evt, elements) => {
+        if (elements.length > 0) drillToCategory(catEntries[elements[0].index][0]);
+      },
+      plugins: {
+        legend: {
+          position: 'right',
+          labels: { color: '#8b8fa8', padding: 8, font: { size: 11 } },
+          onClick: (evt, item, legend) => {
+            drillToCategory(item.text);
+          }
+        }
+      }
+    }
+  });
+
+  // Top merchants
+  const merchantTotals = {};
+  debits.forEach(t => {
+    const m = t.merchant || 'Unknown';
+    merchantTotals[m] = (merchantTotals[m] || 0) + t.amount;
+  });
+  const topMerchants = Object.entries(merchantTotals).sort((a, b) => b[1] - a[1]).slice(0, 10);
+
+  makeChart('chartTopMerchants', {
+    type: 'bar',
+    data: {
+      labels: topMerchants.map(e => e[0].substring(0, 25)),
+      datasets: [{ label: 'Total Spent', data: topMerchants.map(e => e[1]), backgroundColor: '#6c5ce788', borderColor: '#6c5ce7', borderWidth: 1 }]
+    },
+    options: {
+      indexAxis: 'y', responsive: true, maintainAspectRatio: false,
+      onClick: (evt, elements) => {
+        if (elements.length > 0) drillToMerchant(topMerchants[elements[0].index][0]);
+      },
+      plugins: { legend: { display: false } },
+      scales: { x: { ticks: { color: '#8b8fa8', callback: v => '$' + v.toLocaleString() }, grid: { color: '#2e334822' } }, y: { ticks: { color: '#8b8fa8' } } }
+    }
+  });
+}
+
+// ─── Categories Tab ───
+function renderCategories() {
+  const data = getFiltered().filter(t => t.type === 'debit');
+  const catTotals = {};
+  data.forEach(t => {
+    if (t.category === 'Credit Card Payment' || t.category === 'Transfers' || t.category === 'Income') return;
+    catTotals[t.category] = (catTotals[t.category] || 0) + t.amount;
+  });
+  const sorted = Object.entries(catTotals).sort((a, b) => b[1] - a[1]);
+  const totalSpend = sorted.reduce((s, e) => s + e[1], 0);
+
+  // Bar chart
+  makeChart('chartCatBar', {
+    type: 'bar',
+    data: {
+      labels: sorted.map(e => e[0]),
+      datasets: [{ label: 'Spent', data: sorted.map(e => e[1]), backgroundColor: sorted.map(e => catColor(e[0])), borderWidth: 0 }]
+    },
+    options: {
+      indexAxis: 'y', responsive: true, maintainAspectRatio: false,
+      onClick: (evt, elements) => {
+        if (elements.length > 0) drillToCategory(sorted[elements[0].index][0]);
+      },
+      plugins: { legend: { display: false } },
+      scales: { x: { ticks: { color: '#8b8fa8', callback: v => '$' + (v/1000).toFixed(1) + 'k' }, grid: { color: '#2e334822' } }, y: { ticks: { color: '#8b8fa8', font: { size: 11 } } } }
+    }
+  });
+
+  // List
+  const list = document.getElementById('catList');
+  list.innerHTML = sorted.map(([cat, amt]) => {
+    const pct = totalSpend > 0 ? (amt / totalSpend * 100) : 0;
+    return `<li onclick="drillToCategory('${cat.replace(/'/g,"\\'")}')" style="cursor:pointer" title="Click to view ${cat} transactions">
+      <span class="cat-dot" style="background:${catColor(cat)}"></span>
+      <span class="cat-name">${cat}</span>
+      <div class="cat-bar-bg"><div class="cat-bar-fill" style="width:${pct}%;background:${catColor(cat)}"></div></div>
+      <span class="cat-amount">${fmtMoney(amt)}</span>
+      <span class="cat-pct">${pct.toFixed(1)}%</span>
+    </li>`;
+  }).join('');
+
+  // Category trend (stacked area for top 6 categories)
+  const top6 = sorted.slice(0, 6).map(e => e[0]);
+  const monthCat = {};
+  data.forEach(t => {
+    if (!top6.includes(t.category)) return;
+    const mk = fmtMonthKey(t.date);
+    if (!monthCat[mk]) monthCat[mk] = {};
+    monthCat[mk][t.category] = (monthCat[mk][t.category] || 0) + t.amount;
+  });
+  const catMonthKeys = Object.keys(monthCat).sort();
+
+  makeChart('chartCatTrend', {
+    type: 'line',
+    data: {
+      labels: catMonthKeys.map(fmtMonthLabel),
+      datasets: top6.map(cat => ({
+        label: cat,
+        data: catMonthKeys.map(k => (monthCat[k] && monthCat[k][cat]) || 0),
+        borderColor: catColor(cat),
+        backgroundColor: catColor(cat) + '33',
+        fill: true,
+        tension: 0.3
+      }))
+    },
+    options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { labels: { color: '#8b8fa8' } } }, scales: { x: { ticks: { color: '#8b8fa8', maxRotation: 45 } }, y: { stacked: true, ticks: { color: '#8b8fa8', callback: v => '$' + (v/1000).toFixed(0) + 'k' }, grid: { color: '#2e334822' } } } }
+  });
+}
+
+// ─── Trends Tab ───
+function renderTrends() {
+  const data = getFiltered();
+  const debits = data.filter(t => t.type === 'debit');
+  const credits = data.filter(t => t.type === 'credit');
+
+  // Monthly income vs expense
+  const months = {};
+  debits.forEach(t => { const k = fmtMonthKey(t.date); if (!months[k]) months[k] = { spent: 0, income: 0 }; months[k].spent += t.amount; });
+  credits.forEach(t => { const k = fmtMonthKey(t.date); if (!months[k]) months[k] = { spent: 0, income: 0 }; months[k].income += t.amount; });
+  const monthKeys = Object.keys(months).sort();
+
+  // Calculate stats
+  const spentArr = monthKeys.map(k => months[k].spent);
+  const maxMonth = spentArr.length > 0 ? Math.max(...spentArr) : 0;
+  const minMonth = spentArr.length > 0 ? Math.min(...spentArr) : 0;
+  const maxMonthLabel = monthKeys[spentArr.indexOf(maxMonth)];
+  const minMonthLabel = monthKeys[spentArr.indexOf(minMonth)];
+
+  document.getElementById('trendCards').innerHTML = `
+    <div class="card card-red"><div class="card-label">Highest Spending Month</div><div class="card-value" style="font-size:1.3rem">${maxMonthLabel ? fmtMonthLabel(maxMonthLabel) : 'N/A'}</div><div class="card-sub">${fmtMoney(maxMonth)}</div></div>
+    <div class="card card-green"><div class="card-label">Lowest Spending Month</div><div class="card-value" style="font-size:1.3rem">${minMonthLabel ? fmtMonthLabel(minMonthLabel) : 'N/A'}</div><div class="card-sub">${fmtMoney(minMonth)}</div></div>
+    <div class="card card-blue"><div class="card-label">Monthly Average</div><div class="card-value">${fmtMoney(spentArr.length ? spentArr.reduce((a,b)=>a+b,0)/spentArr.length : 0)}</div><div class="card-sub">${monthKeys.length} months tracked</div></div>
+  `;
+
+  makeChart('chartIncomeVsExpense', {
+    type: 'bar',
+    data: {
+      labels: monthKeys.map(fmtMonthLabel),
+      datasets: [
+        { label: 'Expenses', data: monthKeys.map(k => months[k].spent), backgroundColor: '#ff6b6b88', borderColor: '#ff6b6b', borderWidth: 1 },
+        { label: 'Income', data: monthKeys.map(k => months[k].income), backgroundColor: '#00b89488', borderColor: '#00b894', borderWidth: 1 }
+      ]
+    },
+    options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { labels: { color: '#8b8fa8' } } }, scales: { x: { ticks: { color: '#8b8fa8', maxRotation: 45 } }, y: { ticks: { color: '#8b8fa8', callback: v => '$' + (v/1000).toFixed(0) + 'k' }, grid: { color: '#2e334822' } } } }
+  });
+
+  // Rolling average - daily spending summed then 30-day rolling avg
+  const dailySpend = {};
+  debits.forEach(t => {
+    const k = fmt(t.date);
+    dailySpend[k] = (dailySpend[k] || 0) + t.amount;
+  });
+  const dayKeys = Object.keys(dailySpend).sort();
+  const rollingData = [];
+  const rollingLabels = [];
+  const window = 30;
+  for (let i = 0; i < dayKeys.length; i++) {
+    const start = Math.max(0, i - window + 1);
+    let sum = 0;
+    for (let j = start; j <= i; j++) sum += dailySpend[dayKeys[j]];
+    rollingData.push(sum / (i - start + 1));
+    rollingLabels.push(dayKeys[i]);
+  }
+
+  // Sample to avoid too many points
+  const step = Math.max(1, Math.floor(rollingLabels.length / 200));
+  const sampledLabels = rollingLabels.filter((_, i) => i % step === 0);
+  const sampledData = rollingData.filter((_, i) => i % step === 0);
+
+  makeChart('chartRolling', {
+    type: 'line',
+    data: {
+      labels: sampledLabels,
+      datasets: [{ label: '30-Day Avg Daily Spend', data: sampledData, borderColor: '#a29bfe', backgroundColor: '#a29bfe22', fill: true, tension: 0.4, pointRadius: 0 }]
+    },
+    options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { labels: { color: '#8b8fa8' } } }, scales: { x: { ticks: { color: '#8b8fa8', maxTicksLimit: 15, maxRotation: 45 } }, y: { ticks: { color: '#8b8fa8', callback: v => '$' + v.toFixed(0) }, grid: { color: '#2e334822' } } } }
+  });
+}
+
+// ─── People Tab ───
+function renderPeople() {
+  const data = getFiltered().filter(t => t.person);
+  if (data.length === 0) {
+    document.getElementById('personCards').innerHTML = '<div class="no-data">Person data is only available from Apple Card transactions.</div>';
+    return;
+  }
+
+  const people = {};
+  data.filter(t => t.type === 'debit').forEach(t => {
+    if (!people[t.person]) people[t.person] = { total: 0, cats: {}, count: 0 };
+    people[t.person].total += t.amount;
+    people[t.person].count++;
+    people[t.person].cats[t.category] = (people[t.person].cats[t.category] || 0) + t.amount;
+  });
+
+  const personNames = Object.keys(people).sort();
+
+  document.getElementById('personCards').innerHTML = personNames.map(name => {
+    const p = people[name];
+    const topCat = Object.entries(p.cats).sort((a,b) => b[1] - a[1])[0];
+    return `<div class="card"><div class="card-label">${name}</div><div class="card-value" style="color: var(--accent2); font-size: 1.4rem;">${fmtMoney(p.total)}</div><div class="card-sub">${p.count} transactions | Top: ${topCat ? topCat[0] : 'N/A'}</div></div>`;
+  }).join('');
+
+  // Monthly comparison
+  const monthPerson = {};
+  data.filter(t => t.type === 'debit').forEach(t => {
+    const k = fmtMonthKey(t.date);
+    if (!monthPerson[k]) monthPerson[k] = {};
+    monthPerson[k][t.person] = (monthPerson[k][t.person] || 0) + t.amount;
+  });
+  const mpKeys = Object.keys(monthPerson).sort();
+  const pColors = ['#ff6b6b', '#74b9ff', '#00b894', '#fdcb6e'];
+
+  makeChart('chartPersonCompare', {
+    type: 'bar',
+    data: {
+      labels: mpKeys.map(fmtMonthLabel),
+      datasets: personNames.map((name, i) => ({
+        label: name,
+        data: mpKeys.map(k => (monthPerson[k] && monthPerson[k][name]) || 0),
+        backgroundColor: pColors[i % pColors.length] + '88',
+        borderColor: pColors[i % pColors.length],
+        borderWidth: 1
+      }))
+    },
+    options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { labels: { color: '#8b8fa8' } } }, scales: { x: { ticks: { color: '#8b8fa8' } }, y: { ticks: { color: '#8b8fa8', callback: v => '$' + v.toLocaleString() }, grid: { color: '#2e334822' } } } }
+  });
+
+  // Category by person
+  const allCats = [...new Set(data.filter(t => t.type === 'debit').map(t => t.category))].sort();
+  makeChart('chartPersonCat', {
+    type: 'bar',
+    data: {
+      labels: allCats,
+      datasets: personNames.map((name, i) => ({
+        label: name,
+        data: allCats.map(c => (people[name] && people[name].cats[c]) || 0),
+        backgroundColor: pColors[i % pColors.length] + '88',
+        borderColor: pColors[i % pColors.length],
+        borderWidth: 1
+      }))
+    },
+    options: { indexAxis: 'y', responsive: true, maintainAspectRatio: false, plugins: { legend: { labels: { color: '#8b8fa8' } } }, scales: { x: { stacked: true, ticks: { color: '#8b8fa8', callback: v => '$' + v.toLocaleString() }, grid: { color: '#2e334822' } }, y: { stacked: true, ticks: { color: '#8b8fa8', font: { size: 10 } } } } }
+  });
+}
+
+// ─── Transactions Tab ───
+let txPage = 0;
+const TX_PER_PAGE = 50;
+let txSortCol = 'date';
+let txSortDir = -1; // -1 = desc
+
+function getFilteredTx() {
+  let data = getFiltered(true); // always include transfers in transaction list
+  const search = document.getElementById('txSearch').value.trim().toLowerCase();
+  const catFilter = document.getElementById('txCatFilter').value;
+  const typeFilter = document.getElementById('txTypeFilter').value;
+
+  if (search) data = data.filter(t => t.description.toLowerCase().includes(search) || t.merchant.toLowerCase().includes(search) || t.category.toLowerCase().includes(search));
+  if (catFilter !== 'all') data = data.filter(t => t.category === catFilter);
+  if (typeFilter !== 'all') data = data.filter(t => t.type === typeFilter);
+
+  // Sort
+  data.sort((a, b) => {
+    let va, vb;
+    switch (txSortCol) {
+      case 'date': va = a.date || 0; vb = b.date || 0; break;
+      case 'desc': va = a.description.toLowerCase(); vb = b.description.toLowerCase(); break;
+      case 'category': va = a.category; vb = b.category; break;
+      case 'amount': va = a.amount; vb = b.amount; break;
+      case 'source': va = a.source; vb = b.source; break;
+      case 'person': va = a.person; vb = b.person; break;
+      default: va = a.date || 0; vb = b.date || 0;
+    }
+    if (va < vb) return -1 * txSortDir;
+    if (va > vb) return 1 * txSortDir;
+    return 0;
+  });
+
+  return data;
+}
+
+function renderTransactions() {
+  const data = getFilteredTx();
+  const total = data.length;
+  const totalPages = Math.ceil(total / TX_PER_PAGE);
+  if (txPage >= totalPages) txPage = Math.max(0, totalPages - 1);
+  const start = txPage * TX_PER_PAGE;
+  const page = data.slice(start, start + TX_PER_PAGE);
+
+  document.getElementById('txCount').textContent = `${total.toLocaleString()} transactions`;
+
+  // ─── Filtered Stats ───
+  const debits = data.filter(t => t.type === 'debit');
+  const credits = data.filter(t => t.type === 'credit');
+  const totalDebits = debits.reduce((s, t) => s + t.amount, 0);
+  const totalCredits = credits.reduce((s, t) => s + t.amount, 0);
+  const avgDebit = debits.length > 0 ? totalDebits / debits.length : 0;
+  const amounts = debits.map(t => t.amount);
+  const maxTx = amounts.length > 0 ? Math.max(...amounts) : 0;
+  const minTx = amounts.length > 0 ? Math.min(...amounts) : 0;
+  const medianTx = amounts.length > 0 ? amounts.sort((a,b) => a - b)[Math.floor(amounts.length / 2)] : 0;
+
+  // Date span
+  const dates = data.filter(t => t.date).map(t => t.date.getTime());
+  const daySpan = dates.length > 1 ? Math.round((Math.max(...dates) - Math.min(...dates)) / 86400000) : 0;
+  const dailyAvg = daySpan > 0 ? totalDebits / daySpan : totalDebits;
+
+  // Top category in this filtered set
+  const catTotals = {};
+  debits.forEach(t => { catTotals[t.category] = (catTotals[t.category] || 0) + t.amount; });
+  const topCatEntry = Object.entries(catTotals).sort((a,b) => b[1] - a[1])[0];
+
+  document.getElementById('txStats').innerHTML = `
+    <div class="card card-red">
+      <div class="card-label">Total Spent</div>
+      <div class="card-value" style="font-size:1.4rem">${fmtMoney(totalDebits)}</div>
+      <div class="card-sub">${debits.length} debit${debits.length !== 1 ? 's' : ''}</div>
+    </div>
+    <div class="card card-green">
+      <div class="card-label">Total Credits</div>
+      <div class="card-value" style="font-size:1.4rem">${fmtMoney(totalCredits)}</div>
+      <div class="card-sub">${credits.length} credit${credits.length !== 1 ? 's' : ''}</div>
+    </div>
+    <div class="card card-orange">
+      <div class="card-label">Avg per Transaction</div>
+      <div class="card-value" style="font-size:1.4rem">${fmtMoney(avgDebit)}</div>
+      <div class="card-sub">Median: ${fmtMoney(medianTx)}</div>
+    </div>
+    <div class="card card-blue">
+      <div class="card-label">Largest Transaction</div>
+      <div class="card-value" style="font-size:1.4rem">${fmtMoney(maxTx)}</div>
+      <div class="card-sub">Smallest: ${fmtMoney(minTx)}</div>
+    </div>
+    <div class="card" style="border-color: var(--accent)">
+      <div class="card-label">Daily Average</div>
+      <div class="card-value" style="font-size:1.4rem;color:var(--accent2)">${fmtMoney(dailyAvg)}</div>
+      <div class="card-sub">${daySpan} day span</div>
+    </div>
+    <div class="card">
+      <div class="card-label">Top Category</div>
+      <div class="card-value" style="font-size:1.1rem;color:${topCatEntry ? catColor(topCatEntry[0]) : 'var(--text)'}">${topCatEntry ? topCatEntry[0] : 'N/A'}</div>
+      <div class="card-sub">${topCatEntry ? fmtMoney(topCatEntry[1]) + ' (' + (totalDebits > 0 ? (topCatEntry[1]/totalDebits*100).toFixed(1) : 0) + '%)' : ''}</div>
+    </div>
+  `;
+
+  const body = document.getElementById('txBody');
+  body.innerHTML = page.map(t => {
+    const dateStr = t.date ? t.date.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : t.dateStr;
+    const amtClass = t.type === 'credit' ? 'amount-credit' : 'amount-debit';
+    const amtPrefix = t.type === 'credit' ? '+' : '-';
+    const srcMap = { 'checking': ['src-checking','Checking'], 'fcb-savings': ['src-fcb-savings','FCB Sav'], 'bonus-savings': ['src-bonus-savings','Bonus Sav'], 'apple': ['src-apple','Apple'], 'wf-savings': ['src-wf-savings','WF Sav'], 'bank': ['src-checking','Bank'] };
+    const [srcClass, srcLabel] = srcMap[t.source] || ['src-checking', t.source];
+    return `<tr>
+      <td>${dateStr}</td>
+      <td title="${t.description.replace(/"/g, '&quot;')}">${t.description.substring(0, 60)}${t.description.length > 60 ? '...' : ''}</td>
+      <td><span class="cat-badge clickable" onclick="openRecat('${t.merchant.replace(/'/g, "\\'")}', ${t._idx})" title="Click to re-categorize" style="background:${catColor(t.category)}22;color:${catColor(t.category)}">${t.category}</span></td>
+      <td class="${amtClass}">${amtPrefix}${fmtMoney(t.amount)}</td>
+      <td><span class="src-badge ${srcClass}">${srcLabel}</span></td>
+      <td>${t.person || '-'}</td>
+    </tr>`;
+  }).join('');
+
+  // Pagination
+  const pag = document.getElementById('pagination');
+  pag.innerHTML = `
+    <button onclick="txPage=0; renderTransactions()" ${txPage === 0 ? 'disabled' : ''}>&laquo;</button>
+    <button onclick="txPage--; renderTransactions()" ${txPage === 0 ? 'disabled' : ''}>&lsaquo;</button>
+    <span>Page ${txPage + 1} of ${totalPages || 1}</span>
+    <button onclick="txPage++; renderTransactions()" ${txPage >= totalPages - 1 ? 'disabled' : ''}>&rsaquo;</button>
+    <button onclick="txPage=${totalPages - 1}; renderTransactions()" ${txPage >= totalPages - 1 ? 'disabled' : ''}>&raquo;</button>
+  `;
+}
+
+// Table header sorting
+document.querySelectorAll('thead th[data-sort]').forEach(th => {
+  th.addEventListener('click', () => {
+    const col = th.dataset.sort;
+    if (txSortCol === col) txSortDir *= -1;
+    else { txSortCol = col; txSortDir = col === 'date' ? -1 : 1; }
+    document.querySelectorAll('thead th .sort-arrow').forEach(s => s.textContent = '');
+    const arrow = th.querySelector('.sort-arrow');
+    if (arrow) arrow.textContent = txSortDir === 1 ? '▲' : '▼';
+    txPage = 0;
+    renderTransactions();
+  });
+});
+
+// ─── Claude Chat ───
+let chatHistory = [];
+
+function saveApiKey() {
+  const key = document.getElementById('apiKeyInput').value.trim();
+  if (key) {
+    localStorage.setItem('budget_anthropic_key', key);
+    document.getElementById('keyStatus').textContent = 'Key saved';
+    document.getElementById('keyStatus').className = 'key-status key-saved';
+    document.getElementById('apiKeyInput').value = '';
+  }
+}
+
+// Restore key status on load
+(function() {
+  const saved = localStorage.getItem('budget_anthropic_key');
+  if (saved) {
+    document.getElementById('keyStatus').textContent = 'Key saved';
+    document.getElementById('keyStatus').className = 'key-status key-saved';
+  }
+})();
+
+function buildDataSummary() {
+  const data = getFiltered();
+  const debits = data.filter(t => t.type === 'debit');
+  const credits = data.filter(t => t.type === 'credit');
+  const totalSpent = debits.reduce((s, t) => s + t.amount, 0);
+  const totalIncome = credits.reduce((s, t) => s + t.amount, 0);
+
+  // Category totals
+  const catTotals = {};
+  debits.forEach(t => { catTotals[t.category] = (catTotals[t.category] || 0) + t.amount; });
+  const catSorted = Object.entries(catTotals).sort((a, b) => b[1] - a[1]);
+
+  // Monthly totals
+  const monthlySpend = {};
+  const monthlyIncome = {};
+  debits.forEach(t => { const k = fmtMonthKey(t.date); monthlySpend[k] = (monthlySpend[k] || 0) + t.amount; });
+  credits.forEach(t => { const k = fmtMonthKey(t.date); monthlyIncome[k] = (monthlyIncome[k] || 0) + t.amount; });
+
+  // Top merchants
+  const merchTotals = {};
+  debits.forEach(t => { merchTotals[t.merchant] = (merchTotals[t.merchant] || 0) + t.amount; });
+  const topMerch = Object.entries(merchTotals).sort((a, b) => b[1] - a[1]).slice(0, 20);
+
+  // By person
+  const personTotals = {};
+  debits.filter(t => t.person).forEach(t => {
+    if (!personTotals[t.person]) personTotals[t.person] = { total: 0, cats: {} };
+    personTotals[t.person].total += t.amount;
+    personTotals[t.person].cats[t.category] = (personTotals[t.person].cats[t.category] || 0) + t.amount;
+  });
+
+  // Date range
+  const dates = data.filter(t => t.date).map(t => t.date);
+  const minD = dates.length ? new Date(Math.min(...dates)) : null;
+  const maxD = dates.length ? new Date(Math.max(...dates)) : null;
+
+  let summary = `FINANCIAL DATA SUMMARY (${minD ? minD.toLocaleDateString() : '?'} to ${maxD ? maxD.toLocaleDateString() : '?'})
+Total transactions: ${data.length} (${debits.length} debits, ${credits.length} credits)
+Total Spent: $${totalSpent.toFixed(2)}
+Total Income: $${totalIncome.toFixed(2)}
+Net: $${(totalIncome - totalSpent).toFixed(2)}
+
+SPENDING BY CATEGORY:
+${catSorted.map(([c, a]) => `  ${c}: $${a.toFixed(2)}`).join('\n')}
+
+MONTHLY SPENDING:
+${Object.keys(monthlySpend).sort().map(k => `  ${fmtMonthLabel(k)}: Spent $${monthlySpend[k].toFixed(2)}, Income $${(monthlyIncome[k] || 0).toFixed(2)}`).join('\n')}
+
+TOP 20 MERCHANTS:
+${topMerch.map(([m, a]) => `  ${m}: $${a.toFixed(2)}`).join('\n')}`;
+
+  if (Object.keys(personTotals).length > 0) {
+    summary += `\n\nSPENDING BY PERSON (Apple Card only):`;
+    for (const [name, p] of Object.entries(personTotals)) {
+      summary += `\n  ${name}: $${p.total.toFixed(2)} total`;
+      const topCats = Object.entries(p.cats).sort((a,b) => b[1] - a[1]).slice(0, 5);
+      topCats.forEach(([c, a]) => { summary += `\n    ${c}: $${a.toFixed(2)}`; });
+    }
+  }
+
+  return summary;
+}
+
+async function sendChat() {
+  const key = localStorage.getItem('budget_anthropic_key');
+  if (!key) {
+    alert('Please enter and save your Anthropic API key first.');
+    return;
+  }
+
+  const input = document.getElementById('chatInput');
+  const msg = input.value.trim();
+  if (!msg) return;
+
+  input.value = '';
+  const sendBtn = document.getElementById('chatSendBtn');
+  sendBtn.disabled = true;
+
+  // Add user message
+  chatHistory.push({ role: 'user', content: msg });
+  appendChatMsg('user', msg);
+
+  // Show typing
+  const typingEl = document.createElement('div');
+  typingEl.className = 'typing-indicator';
+  typingEl.textContent = 'Claude is thinking...';
+  document.getElementById('chatMessages').appendChild(typingEl);
+  scrollChat();
+
+  try {
+    // Build messages with data context
+    const dataSummary = buildDataSummary();
+    const systemPrompt = `You are a helpful financial assistant analyzing the user's personal budget data. Here is their current financial data:\n\n${dataSummary}\n\nAnswer questions about their spending, income, trends, and categories. Be specific with dollar amounts. Keep responses concise and helpful. If they ask about something not in the data, say so. Format numbers as currency.`;
+
+    const messages = chatHistory.map(m => ({ role: m.role, content: m.content }));
+
+    const response = await fetch('https://api.anthropic.com/v1/messages', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'x-api-key': key,
+        'anthropic-version': '2023-06-01',
+        'anthropic-dangerous-direct-browser-access': 'true'
+      },
+      body: JSON.stringify({
+        model: 'claude-sonnet-4-5-20250929',
+        max_tokens: 1024,
+        system: systemPrompt,
+        messages: messages
+      })
+    });
+
+    typingEl.remove();
+
+    if (!response.ok) {
+      const err = await response.json().catch(() => ({}));
+      const errMsg = err.error?.message || `API error: ${response.status}`;
+      appendChatMsg('assistant', `Error: ${errMsg}`);
+      chatHistory.pop(); // Remove the failed user message from history
+    } else {
+      const result = await response.json();
+      const reply = result.content?.[0]?.text || 'No response received.';
+      chatHistory.push({ role: 'assistant', content: reply });
+      appendChatMsg('assistant', reply);
+    }
+  } catch (err) {
+    typingEl.remove();
+    appendChatMsg('assistant', `Error: ${err.message}`);
+    chatHistory.pop();
+  }
+
+  sendBtn.disabled = false;
+  scrollChat();
+}
+
+function appendChatMsg(role, text) {
+  const container = document.getElementById('chatMessages');
+  const div = document.createElement('div');
+  div.className = `chat-msg ${role}`;
+  const avatar = role === 'user' ? 'Y' : 'C';
+  div.innerHTML = `<div class="msg-avatar">${avatar}</div><div class="msg-body"></div>`;
+  div.querySelector('.msg-body').textContent = text;
+  container.appendChild(div);
+  scrollChat();
+}
+
+function scrollChat() {
+  const el = document.getElementById('chatMessages');
+  el.scrollTop = el.scrollHeight;
+}
+</script>
+
+</body>
+</html>
